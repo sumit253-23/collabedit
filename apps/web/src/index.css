@@ -1,0 +1,201 @@
+@import 'tailwindcss';
+
+/* Dark mode is a class on <html>, set from the theme setting (lib/theme.ts, index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+  }
+
+  html {
+    @apply bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+/* Document body. Written out rather than with a typography plugin to keep the bundle small. */
+@layer components {
+  .prose-editor {
+    @apply text-base leading-7 text-slate-800 dark:text-slate-100;
+  }
+  .prose-editor > * + * {
+    @apply mt-3;
+  }
+  .prose-editor h1 {
+    @apply mt-6 text-3xl font-semibold tracking-tight;
+  }
+  .prose-editor h2 {
+    @apply mt-5 text-2xl font-semibold tracking-tight;
+  }
+  .prose-editor h3 {
+    @apply mt-4 text-xl font-semibold;
+  }
+  .prose-editor ul {
+    @apply list-disc pl-6;
+  }
+  .prose-editor ol {
+    @apply list-decimal pl-6;
+  }
+  .prose-editor blockquote {
+    @apply border-l-4 border-slate-300 pl-4 text-slate-600 italic dark:border-slate-600 dark:text-slate-300;
+  }
+  .prose-editor code {
+    @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-sm dark:bg-slate-800;
+  }
+  .prose-editor pre {
+    @apply overflow-x-auto rounded-lg bg-slate-900 p-4 font-mono text-sm text-slate-100;
+  }
+  .prose-editor pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+  .prose-editor a {
+    @apply text-indigo-600 underline underline-offset-2 dark:text-indigo-400;
+  }
+  .prose-editor hr {
+    @apply my-6 border-slate-200 dark:border-slate-700;
+  }
+  .prose-editor img {
+    @apply h-auto max-w-full rounded-lg;
+  }
+  .prose-editor img.ProseMirror-selectednode {
+    @apply outline-2 outline-indigo-500;
+  }
+  .prose-editor ul[data-type='taskList'] {
+    @apply list-none pl-0;
+  }
+  .prose-editor ul[data-type='taskList'] li {
+    @apply flex items-start gap-2;
+  }
+  .prose-editor ul[data-type='taskList'] li > label {
+    @apply mt-1 shrink-0;
+  }
+  .prose-editor ul[data-type='taskList'] li > div {
+    @apply min-w-0 flex-1;
+  }
+  .prose-editor ul[data-type='taskList'] li[data-checked='true'] > div {
+    @apply text-slate-500 line-through dark:text-slate-400;
+  }
+  .prose-editor ul[data-type='taskList'] ul[data-type='taskList'] {
+    @apply mt-1;
+  }
+  .prose-editor .tableWrapper {
+    @apply overflow-x-auto;
+  }
+  .prose-editor table {
+    @apply w-full table-fixed border-collapse;
+  }
+  .prose-editor th,
+  .prose-editor td {
+    @apply relative border border-slate-300 px-2 py-1 align-top dark:border-slate-700;
+  }
+  .prose-editor th {
+    @apply bg-slate-50 text-left font-semibold dark:bg-slate-800;
+  }
+  .prose-editor td > * + *,
+  .prose-editor th > * + * {
+    @apply mt-2;
+  }
+  .prose-editor .selectedCell::after {
+    @apply pointer-events-none absolute inset-0 bg-indigo-500/15 content-[''];
+  }
+  .prose-editor p.is-editor-empty:first-child::before {
+    @apply pointer-events-none float-left h-0 text-slate-400 content-[attr(data-placeholder)];
+  }
+}
+
+/* Other people's cursors, drawn by the collaboration caret extension. */
+.collaboration-carets__caret {
+  position: relative;
+  margin-inline: -1px;
+  border-inline: 1px solid;
+  pointer-events: none;
+  word-break: normal;
+}
+
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.45em;
+  left: -1px;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px 4px 4px 0;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Passages with open comment threads (decorations from the comment highlights extension). */
+.comment-highlight {
+  background-color: rgb(253 230 138 / 0.55);
+  border-bottom: 2px solid rgb(245 158 11);
+  cursor: pointer;
+}
+
+.comment-highlight-active {
+  background-color: rgb(252 211 77 / 0.9);
+}
+
+.dark .comment-highlight {
+  background-color: rgb(120 53 15 / 0.55);
+  border-bottom-color: rgb(217 119 6);
+}
+
+.dark .comment-highlight-active {
+  background-color: rgb(146 64 14 / 0.9);
+}
+
+/*
+ * Printing, which is also how a document becomes a PDF: only the title and the text, on white.
+ * The page chrome is hidden with Tailwind's print: variant where it is rendered.
+ */
+@media print {
+  @page {
+    margin: 2cm;
+  }
+
+  html,
+  body {
+    background: white !important;
+  }
+
+  /* Important: the dark-mode rules above are more specific. */
+  .comment-highlight,
+  .comment-highlight-active {
+    background: none !important;
+    border-bottom: none !important;
+  }
+
+  .collaboration-carets__caret,
+  .collaboration-carets__label {
+    display: none;
+  }
+
+  .prose-editor {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .prose-editor pre {
+    white-space: pre-wrap;
+  }
+
+  .prose-editor h1,
+  .prose-editor h2,
+  .prose-editor h3,
+  .prose-editor tr,
+  .prose-editor img {
+    break-inside: avoid;
+  }
+
+  .prose-editor h1,
+  .prose-editor h2,
+  .prose-editor h3 {
+    break-after: avoid;
+  }
+}
