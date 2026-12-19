@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-const CONTACT = 'adityaccds@gmail.com'
+const CONTACT = 'sumit0509023@gmail.com'
 const linkClass = 'text-indigo-600 underline dark:text-indigo-400'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
