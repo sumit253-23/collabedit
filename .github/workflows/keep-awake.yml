@@ -6,8 +6,8 @@ name: Keep API awake
 #
 # Cron runs in UTC; IST is UTC+5:30, so the window is 02:30-18:29 UTC.
 #
-# A fallback only: GitHub delays and drops frequent scheduled runs (twice in six hours on
-# 2026-10-02), so an external cron service does the real work. See docs/DEPLOY.md, step 6.
+# A fallback only: GitHub can delay or drop frequent scheduled runs.
+# Set the repository variable COLLABEDIT_API_URL to your own deployed API origin.
 on:
   schedule:
     - cron: '30-55/5 2 * * *' # 08:00-08:25 IST
@@ -23,12 +23,19 @@ concurrency:
 
 jobs:
   ping:
+    # A fork without its own API must never wake the upstream demo service.
+    if: ${{ vars.COLLABEDIT_API_URL != '' }}
     runs-on: ubuntu-latest
+    env:
+      COLLABEDIT_API_URL: ${{ vars.COLLABEDIT_API_URL }}
     timeout-minutes: 5
     steps:
       - name: Ping /api/healthz
-        # The first ping of the morning wakes the service, so allow a slow answer and retries.
-        run: >-
-          curl --fail --silent --show-error --max-time 90
-          --retry 3 --retry-delay 10 --retry-all-errors
-          https://collabedit-api.onrender.com/api/healthz
+        # Allow a cold start, but do not retry rate-limited requests in the same run.
+        run: |
+          if [[ ! "$COLLABEDIT_API_URL" =~ ^https://[a-zA-Z0-9.-]+/?$ ]]; then
+            echo "::error::COLLABEDIT_API_URL must be an HTTPS origin without a path."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 90 \
+            "${COLLABEDIT_API_URL%/}/api/healthz"

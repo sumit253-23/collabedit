@@ -36,8 +36,8 @@ from the `main` branch.
    (`https://example.com`); it is fixed in step 5. `JWT_SECRET` is generated for you.
 3. Deploy. The container runs migrations, then starts. Check
    `https://<service>.onrender.com/api/readyz` shows database and redis `ok`.
-4. If the service URL is not `collabedit-api.onrender.com`, update the rewrite destination in
-   `apps/web/vercel.json` to match and push.
+4. Update the rewrite destination in `apps/web/vercel.json` to your own Render service URL and
+   push. The original project's `collabedit-api.onrender.com` endpoint is an upstream demo.
 
 ### 4. Web app on Vercel
 1. <https://vercel.com> → **Add New → Project** → import this repository.
@@ -57,12 +57,16 @@ overnight (~500 of the 750 free hours a month).
 
 **Use an external cron service** such as [cron-job.org](https://cron-job.org) (free):
 
-1. Create a cron job for `https://collabedit-api.onrender.com/api/healthz`.
+1. Create a cron job for `https://<your-render-service>.onrender.com/api/healthz`.
 2. Schedule: every 5 minutes, hours 8–23 only, time zone Asia/Kolkata.
 3. Turn on failure notifications if you want an email when the API is down.
 
-**GitHub Actions is only a fallback.** `.github/workflows/keep-awake.yml` runs the same schedule,
-but GitHub delays and drops frequent scheduled runs: on 2026-10-02 it fired twice between
+**GitHub Actions is only a fallback.** In your GitHub repository, open Settings → Secrets and
+variables → Actions → Variables and create `COLLABEDIT_API_URL` with the HTTPS origin of your own
+Render service (no `/api` path). The workflow skips the ping until this variable is set. It waits up
+to 90 seconds for a cold start and makes one request per run, so a 429 does not trigger a retry storm.
+
+`.github/workflows/keep-awake.yml` runs the same schedule, but GitHub delays and drops frequent scheduled runs: on 2026-10-02 it fired twice between
 08:00 and 14:30 IST instead of ~75 times, so the API slept most of the morning. It is still useful
 to wake the API by hand before a demo (**Actions → Keep API awake → Run workflow**).
 GitHub also pauses scheduled workflows after 60 days without commits.
@@ -118,7 +122,7 @@ Without it the Google button is hidden. With it (ADR 0018):
      again**: copy both, or **Download JSON**, now.
 7. Render → the API service → **Environment** → add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
    → **Save changes** (it redeploys).
-8. Check: <https://collabedit-api.onrender.com/api/auth/options> answers `{"google":true}`, and the
+8. Check: `https://<your-render-service>.onrender.com/api/auth/options` answers `{"google":true}`, and the
    sign-in page shows **Continue with Google**.
 
 The redirect URI is always `FRONTEND_URL` + `/api/auth/google/callback`. If the Vercel address
