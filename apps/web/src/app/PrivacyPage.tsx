@@ -84,10 +84,10 @@ export function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Vercel serves the website.</li>
           <li>
-            Render runs the API server; Neon (PostgreSQL) and Redis Cloud store the data. All three
-            are in Singapore.
+            Render runs the API and stores temporary data in Render Key Value. Neon stores accounts
+            and documents in PostgreSQL.
           </li>
-          <li>Gmail sends the emails.</li>
+          <li>Gmail sends emails when Gmail delivery is enabled.</li>
           <li>Google handles Google sign-in, if you use it.</li>
         </ul>
       </Section>
