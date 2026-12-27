@@ -3,6 +3,7 @@ import { ApiError } from './api'
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'Incorrect email or password.',
   email_taken: 'An account with this email already exists.',
+  email_unavailable: 'Email delivery is temporarily unavailable. Please try again later.',
   rate_limiter_unavailable: 'Sign-in is briefly unavailable. Try again in a moment.',
   insufficient_role: "You don't have permission to do that.",
   document_not_found: 'This document does not exist or you no longer have access.',

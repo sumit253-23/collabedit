@@ -8,12 +8,14 @@ export function VerifyEmailBanner() {
   const { user } = useAuth()
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
   if (!user || user.email_verified) return null
 
   async function resend() {
     setBusy(true)
     try {
       setMessage((await authApi.resendVerification()).detail)
+      setSent(true)
     } catch (caught) {
       setMessage(describeError(caught))
     } finally {
@@ -28,11 +30,11 @@ export function VerifyEmailBanner() {
       className="border-b border-amber-200 bg-amber-50 text-sm text-amber-900 print:hidden dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
     >
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-        <p className="flex-1">
+        <p className="flex-1" aria-live="polite">
           {message ??
-            `Confirm ${user.email} with the link we emailed you, to get comment notifications and be able to reset your password.`}
+            `Confirm ${user.email} to receive comment notifications and password resets. Check your inbox for a verification link.`}
         </p>
-        {!message && (
+        {!sent && (
           <button
             type="button"
             disabled={busy}

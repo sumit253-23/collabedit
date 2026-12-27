@@ -124,6 +124,22 @@ describe('password reset', () => {
 })
 
 describe('email verification', () => {
+  it('explains unavailable email delivery and keeps the retry button', async () => {
+    server.use(
+      signedIn(unverified),
+      ...dashboardHandlers,
+      http.post('*/api/auth/email/resend', () =>
+        HttpResponse.json({ code: 'email_unavailable' }, { status: 503 }),
+      ),
+    )
+    const { user } = renderApp('/')
+    const button = await screen.findByRole('button', { name: 'Send it again' })
+    await user.click(button)
+    expect(await screen.findByText(/Email delivery is temporarily unavailable/)).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    expect(button).toBeInTheDocument()
+  })
+
   it('asks unverified people to confirm their address, and resends the link', async () => {
     let resent = false
     server.use(
