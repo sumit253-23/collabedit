@@ -1,11 +1,16 @@
+import json
 import smtplib
 from email.message import EmailMessage
 from typing import Any, ClassVar
 
+import httpx
 import pytest
+from fastapi import FastAPI, Request
 from pydantic import SecretStr
 
+from app.auth.router import _require_delivery
 from app.core.config import Settings
+from app.core.errors import ApiError
 from app.core.mail import Email, LogMailer, SmtpMailer, create_mailer, one_line
 
 
@@ -38,9 +43,54 @@ class FakeSmtp:
 
 @pytest.fixture(autouse=True)
 def fake_smtp(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BREVO_API_KEY", "")
+    monkeypatch.setenv("MAIL_FROM", "")
     FakeSmtp.sessions = []
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
+
+
+@pytest.mark.parametrize("status", [201, 401, 429])
+async def test_brevo_delivery(monkeypatch: pytest.MonkeyPatch, status: int) -> None:
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status, json={"message": "private provider details"})
+
+    transport = httpx.MockTransport(handle)
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=transport, **kw))
+    mailer = create_mailer(
+        Settings(
+            brevo_api_key=SecretStr("sample-key"),
+            mail_from="sender@example.com",
+            smtp_host="smtp.example.com",
+        )
+    )
+    email = Email("ada@example.com", "Verify", "https://example.com/verify-email#token=abc")
+    if status == 201:
+        await mailer.send(email)
+    else:
+        with pytest.raises(RuntimeError, match=str(status)) as error:
+            await mailer.send(email)
+        assert "private" not in str(error.value)
+    [request] = requests
+    assert str(request.url) == "https://api.brevo.com/v3/smtp/email"
+    assert request.method == "POST"
+    assert request.headers["api-key"] == "sample-key"
+    assert json.loads(request.content) == {
+        "sender": {"name": "CollabEdit", "email": "sender@example.com"},
+        "to": [{"email": email.to}],
+        "subject": email.subject,
+        "textContent": email.text,
+    }
+    assert not FakeSmtp.sessions
+
+
+def test_brevo_requires_sender() -> None:
+    with pytest.raises(ValueError, match="MAIL_FROM"):
+        create_mailer(Settings(brevo_api_key=SecretStr("sample-key"), mail_from=""))
 
 
 def test_without_an_smtp_host_emails_are_only_logged() -> None:
@@ -59,8 +109,22 @@ async def test_logged_emails_show_their_links_only_outside_production(
     hidden = capsys.readouterr().out
 
     assert "token=SECRET" in shown
-    assert "ada@example.com" in hidden
+    assert "no provider configured" in hidden
+    assert "ada@example.com" not in hidden
     assert "token=SECRET" not in hidden
+
+
+def test_unconfigured_production_delivery_returns_unavailable() -> None:
+    settings = Settings(env="production", smtp_host="", jwt_secret="x" * 40, cookie_secure=True)
+    app = FastAPI()
+    request = Request({"type": "http", "app": app})
+    app.state.mailer = create_mailer(settings)
+    with pytest.raises(ApiError) as error:
+        _require_delivery(request, settings)
+    assert error.value.status_code == 503
+    assert error.value.code == "email_unavailable"
+    app.state.mailer = create_mailer(Settings(brevo_api_key=SecretStr("key"), mail_from="a@b.co"))
+    _require_delivery(request, settings)
 
 
 @pytest.mark.parametrize("port", [465, 587])

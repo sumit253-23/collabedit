@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Protocol
 
+import httpx
 import structlog
+from pydantic import SecretStr
 
 from app.core.config import Settings
 
@@ -37,9 +39,7 @@ class LogMailer:
 
     async def send(self, email: Email) -> None:
         text = email.text if self._include_text else None
-        log.info(
-            "email not sent: SMTP is not configured", to=email.to, subject=email.subject, text=text
-        )
+        log.info("email not sent: no provider configured", subject=email.subject, text=text)
 
 
 class SmtpMailer:
@@ -82,7 +82,33 @@ class SmtpMailer:
         smtp.send_message(message)
 
 
+class BrevoMailer:
+    def __init__(self, key: SecretStr, sender: str) -> None:
+        self._key = key
+        self._sender = sender
+
+    async def send(self, email: Email) -> None:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": self._key.get_secret_value().strip()},
+                json={
+                    "sender": {"name": "CollabEdit", "email": self._sender},
+                    "to": [{"email": email.to}],
+                    "subject": email.subject,
+                    "textContent": email.text,
+                },
+            )
+        # Response bodies can include personal information. Only log status codes.
+        if response.status_code != 201:
+            raise RuntimeError(f"Brevo rejected email (HTTP {response.status_code})")
+
+
 def create_mailer(settings: Settings) -> Mailer:
+    if settings.brevo_api_key.get_secret_value().strip():
+        if not settings.mail_from.strip():
+            raise ValueError("Set MAIL_FROM to a verified Brevo sender address")
+        return BrevoMailer(settings.brevo_api_key, settings.mail_from.strip())
     if not settings.smtp_host:
         return LogMailer(include_text=not settings.is_production)
     return SmtpMailer(

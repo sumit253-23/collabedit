@@ -26,7 +26,7 @@ from app.auth.service import IssuedSession
 from app.core.config import Settings
 from app.core.deps import AppSettings, DbSession
 from app.core.errors import ApiError
-from app.core.mail import Mailer, send_all
+from app.core.mail import LogMailer, Mailer, send_all
 from app.core.ratelimit.deps import enforce, limit_by_ip
 from app.core.ratelimit.policies import (
     GOOGLE_PER_IP,
@@ -69,6 +69,11 @@ def require_trusted_origin(request: Request, settings: AppSettings) -> None:
 def _mailer(request: Request) -> Mailer:
     mailer: Mailer = request.app.state.mailer
     return mailer
+
+
+def _require_delivery(request: Request, settings: Settings) -> None:
+    if settings.is_production and isinstance(_mailer(request), LogMailer):
+        raise ApiError(503, "email_unavailable", "Email delivery is temporarily unavailable.")
 
 
 @router.get("/options")
@@ -164,6 +169,7 @@ async def forgot_password(
 ) -> Accepted:
     """Emails a reset link if an account uses the address. The answer is the same either way,
     so nobody can find out from it who has an account."""
+    _require_delivery(request, settings)
     await enforce(request, response, PASSWORD_FORGOT_PER_EMAIL, service.normalize_email(body.email))
     found = await service.request_password_reset(session, body.email, settings, _now())
     if found is not None:
@@ -206,6 +212,7 @@ async def resend_verification(
 ) -> Accepted:
     if user.email_verified:
         raise ApiError(409, "already_verified", "This address is already verified")
+    _require_delivery(request, settings)
     await enforce(request, response, VERIFY_RESEND_PER_USER, str(user.id))
     await _send_verification(request, background, session, user, settings)
     return Accepted(detail=f"A new link is on its way to {user.email}.")

@@ -65,9 +65,11 @@ and does not retry rate limits.
 
 ### 7. Email
 [Render free web services block SMTP ports 25, 465 and 587](https://render.com/docs/free).
-The local Gmail app password will not enable Gmail SMTP there. Leave SMTP unset until a
-compatible delivery method is configured. Verification, password reset and comment emails
-will not arrive meanwhile. Verify real delivery before relying on these features.
+For HTTPS delivery, verify a sender in Brevo and enable transactional mail. In the Render API
+environment, save `BREVO_API_KEY` and `MAIL_FROM` (the verified address alone) together and
+redeploy. Keep the key out of Git and Vercel. Brevo takes precedence over SMTP.
+Use Resend on an unverified account and confirm that the link opens the production website.
+Check the Brevo transactional logs for delivery. An accepted request alone does not prove delivery.
 
 ### 8. More than one instance (optional, paid plans)
 The API runs as any number of instances: they share live documents through Redis pub/sub

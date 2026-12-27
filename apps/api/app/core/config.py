@@ -72,7 +72,8 @@ class Settings(BaseSettings):
     versions_auto_kept: int = 50
     versions_named_max: int = 100
 
-    # Email (comment notifications). Without SMTP_HOST, emails are logged instead of sent.
+    # HTTPS delivery takes precedence over SMTP on hosts that block SMTP ports.
+    brevo_api_key: SecretStr = SecretStr("")
     # Gmail: smtp.gmail.com, port 465, the account's address and an app password.
     smtp_host: str = ""
     smtp_port: int = 465
