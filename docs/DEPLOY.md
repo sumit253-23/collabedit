@@ -46,7 +46,8 @@ If the workspace already has one, pause and review the existing service before p
    Set the root directory to `apps/web`, build command to `npm run build` and output to `dist`.
 2. Set `VITE_WS_URL=wss://<api-host>` for each deployment environment. Use the hostname from
    step 3 without any path. Leave `VITE_API_URL` unset. The [Vercel configuration](https://vercel.com/docs/project-configuration/vercel-ts)
-   derives the HTTPS rewrite from the same host used for live editing.
+   uses a literal HTTPS rewrite. If the Render host changes, update the rewrite, host check
+   and tests in `apps/web/vercel.ts` and `apps/web/vercel.test.ts` alongside `VITE_WS_URL`.
 3. Deploy and record the production website origin. Redeploy after changing build variables.
 
 ### 5. Connect them

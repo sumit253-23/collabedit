@@ -5,8 +5,8 @@ if (!socket || !/^wss:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/?$/i.test(socket)) {
 }
 
 const host = new URL(socket).hostname
-if (host === 'collabedit-api.onrender.com') {
-  throw new Error('VITE_WS_URL points to the upstream demo. Use your own Render service.')
+if (host !== 'collabedit-sumit253-api.onrender.com') {
+  throw new Error('VITE_WS_URL must match the Render host in the API rewrite.')
 }
 if (process.env.VITE_API_URL && process.env.VITE_API_URL !== '/api') {
   throw new Error('Leave VITE_API_URL unset or use /api for same-origin session cookies.')
@@ -14,7 +14,11 @@ if (process.env.VITE_API_URL && process.env.VITE_API_URL !== '/api') {
 
 export const config = {
   rewrites: [
-    { source: '/api/:path*', destination: `https://${host}/api/:path*` },
+    // Vercel validates Git deployments before evaluating computed destinations.
+    {
+      source: '/api/:path*',
+      destination: 'https://collabedit-sumit253-api.onrender.com/api/:path*',
+    },
     { source: '/(.*)', destination: '/index.html' },
   ],
 }
