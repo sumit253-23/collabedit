@@ -44,6 +44,7 @@ class FakeSmtp:
 @pytest.fixture(autouse=True)
 def fake_smtp(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BREVO_API_KEY", "")
+    monkeypatch.setenv("MAIL_RELAY_KEY", "")
     monkeypatch.setenv("MAIL_FROM", "")
     FakeSmtp.sessions = []
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
@@ -86,6 +87,28 @@ async def test_brevo_delivery(monkeypatch: pytest.MonkeyPatch, status: int) -> N
         "textContent": email.text,
     }
     assert not FakeSmtp.sessions
+
+
+async def test_relay_requires_accepted_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    key = "x" * 48
+    statuses = iter([201, 200])
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://editor.example.org/api/mail-delivery"
+        assert request.headers["Authorization"] == f"Bearer {key}"
+        assert json.loads(request.content)["text"] == "verification link"
+        return httpx.Response(next(statuses))
+
+    transport = httpx.MockTransport(handle)
+    client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: client(transport=transport, **kw))
+    mailer = create_mailer(
+        Settings(mail_relay_key=SecretStr(key), frontend_url="https://editor.example.org")
+    )
+    message = Email("ada@example.org", "Confirm", "verification link")
+    await mailer.send(message)
+    with pytest.raises(RuntimeError, match="200"):
+        await mailer.send(message)
 
 
 def test_brevo_requires_sender() -> None:

@@ -74,6 +74,7 @@ class Settings(BaseSettings):
 
     # HTTPS delivery takes precedence over SMTP on hosts that block SMTP ports.
     brevo_api_key: SecretStr = SecretStr("")
+    mail_relay_key: SecretStr = SecretStr("")
     # Gmail: smtp.gmail.com, port 465, the account's address and an app password.
     smtp_host: str = ""
     smtp_port: int = 465

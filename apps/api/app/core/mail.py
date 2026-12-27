@@ -82,6 +82,24 @@ class SmtpMailer:
         smtp.send_message(message)
 
 
+class RelayMailer:
+    def __init__(self, key: SecretStr, origin: str) -> None:
+        if not origin.startswith("https://") or len(key.get_secret_value()) < 32:
+            raise ValueError("Email relay requires an HTTPS frontend and a strong relay key")
+        self._url = origin.rstrip("/") + "/api/mail-delivery"
+        self._key = key
+
+    async def send(self, email: Email) -> None:
+        async with httpx.AsyncClient(timeout=35) as client:
+            response = await client.post(
+                self._url,
+                headers={"Authorization": f"Bearer {self._key.get_secret_value()}"},
+                json={"to": email.to, "subject": email.subject, "text": email.text},
+            )
+        if response.status_code != 201:
+            raise RuntimeError(f"Email relay failed (HTTP {response.status_code})")
+
+
 class BrevoMailer:
     def __init__(self, key: SecretStr, sender: str) -> None:
         self._key = key
@@ -109,6 +127,8 @@ def create_mailer(settings: Settings) -> Mailer:
         if not settings.mail_from.strip():
             raise ValueError("Set MAIL_FROM to a verified Brevo sender address")
         return BrevoMailer(settings.brevo_api_key, settings.mail_from.strip())
+    if settings.mail_relay_key.get_secret_value():
+        return RelayMailer(settings.mail_relay_key, settings.frontend_url)
     if not settings.smtp_host:
         return LogMailer(include_text=not settings.is_production)
     return SmtpMailer(

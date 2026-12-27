@@ -71,6 +71,13 @@ redeploy. Keep the key out of Git and Vercel. Brevo takes precedence over SMTP.
 Use Resend on an unverified account and confirm that the link opens the production website.
 Check the Brevo transactional logs for delivery. An accepted request alone does not prove delivery.
 
+Alternatively use the Gmail relay on Vercel. Store `GMAIL_USER` and `GMAIL_APP_PASSWORD`
+only in Vercel production secrets. Set the same random `MAIL_RELAY_KEY` (at least 32 random
+bytes encoded as hex) on Vercel production and Render. Never prefix secrets with `VITE_`.
+Deploy Vercel first. An authenticated POST to `/api/mail-delivery` with bearer authorization
+and JSON `{"verify":true}` checks SMTP login without sending mail (204). Enable the key on
+Render after that check. Leave `BREVO_API_KEY` unset when using this relay.
+
 ### 8. More than one instance (optional, paid plans)
 The API runs as any number of instances: they share live documents through Redis pub/sub
 (ADR 0004), and migrations take turns on a Postgres lock. Things to know before scaling:
